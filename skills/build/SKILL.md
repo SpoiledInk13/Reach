@@ -264,6 +264,19 @@ specification: mine it for edge cases, for values somebody measured once and wou
 again, and for the mechanics of something fiddly — never for structure. A project that adopted nothing
 has no archive, and this is then simply the rule that the document is what you build against.
 
+**Extend before you write, and fold what you leave doubled.** Before writing a mechanism, look for one to
+extend — search the subject across the code and the unit documents — and say in your report what you found and
+why you extended it or did not. Where your work leaves two mechanisms doing one job, fold them into one in the
+same unit, or file a question under the claim saying why you cannot. Consolidation is a goal of every unit, never
+a project of its own: a codebase where nothing is ever folded grows one near-duplicate per feature.
+
+**A unit owns everything about itself, and a file holds one responsibility.** A unit's code lives with the unit —
+its state, its startup, what it saves, what its tests read — and nothing central lists it, because one shared file
+every unit appends to is a file every builder conflicts in and a unit built and never started is a unit someone
+forgot to list there. A file grown past the size the spine sets holds more than one responsibility: split one out
+along a named pattern — an installer, a strategy registry, a record beside its owner, a rule chain, a value type —
+never by moving lines, which leaves the same tangle in two files.
+
 **Respect the spine's hard constraints without being asked.** They are the project's rather than any
 one claim's, so a unit document does not restate them and a claim that never mentions one is still
 held to it. A constraint you find you cannot build against is a question like any other (above), not a
