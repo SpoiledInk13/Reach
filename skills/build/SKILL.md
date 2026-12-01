@@ -137,6 +137,19 @@ crosses runs.
 a walkthrough in progress or on deck needs that the lane can build comes before its own units' other work. Read which needed
 rows stand behind nothing unproven, and `builders held` for which lane holds each one's unit.
 
+**A row whose check spans every unit is worked in shares**, one unit's at a time, wherever the change
+behind it changes no behaviour — code moving into the units that own it, a declaration every unit owes, a
+reference a unit may not make. Taken whole it is one lane holding sixty units with every other builder
+refused behind it, which one project measured. So a share is one unit's part alone: the lane takes that
+unit as for any work, makes its part, proves it by the evidence already proving that unit, and marks it
+ready. **The check reading every unit is written by the lane making the last share**, in the commit that
+makes it green and never ahead of it, because a check landed early is a red the integrator cannot land
+past; what is left is found by running it as a probe, uncommitted, and reading the units it names. **A
+share that changes behaviour is not a share**: nothing else is written yet to catch it, so what moves
+must leave all the evidence already proving that unit green. **A builder with nothing else to pick takes
+the next share** — after every row a walkthrough needs and every row of its own units — so a lane whose
+work ran out is never idle while a row like this stands.
+
 **A builder takes what needs no harness**: a claim whose evidence runs in a tier `process.json` does not
 mark `"builders": false`, and the code under it. **Whatever the harness must see is the integrator's.**
 That is not a question either: the builder leaves it, and drops the unit once only such claims remain in
