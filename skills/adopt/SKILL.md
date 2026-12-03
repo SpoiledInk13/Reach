@@ -231,7 +231,10 @@ runs `Scripts/reach.ps1 findings`, and seed the baseline once with `-Seed`, from
 every lane's tip, keeping the most each file and rule stood at. **Never offer a report-only setup**: an
 advisor nobody is held to is read for a month and then not at all, and one project ended a season of
 careful tuning with as many findings as it began. Report the first measurement, by rule and by file,
-before writing the baseline — it is the backlog the owner is about to take on, and theirs to see first.
+before writing the baseline — it is the backlog the owner is about to take on, and theirs to see first. **A
+file a detector cannot parse is a finding, never a skip**: PMD's CPD skipped 2% of one project's files over
+one string shape, which would have read as clean. Have the tier name each one as a result so the baseline
+holds it, and make the code readable rather than the list longer.
 
 ## The overlay
 
