@@ -319,21 +319,26 @@ function Invoke-LaneWatch {
 
 function Get-LaneWindows {
     # Every supervisor window for this lane: `reach.ps1 run <lane>` or `Run-Lane.ps1 <lane>`, never a call
-    # only asking it something. PowerShell 7 carries a process's command line on every platform.
+    # only asking it something. Windows answers from Win32_Process, as Get-ProcessInfo does, because
+    # Get-Process carries no command line on 5.1 and StrictMode throws on reading one: every window then
+    # read as none, and -CloseFinished closed nothing. Elsewhere PowerShell 7's Get-Process carries it.
+    $onWindows = (-not (Test-Path variable:IsWindows)) -or $IsWindows
+    $all = if ($onWindows) { @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue) } else { @(Get-Process -ErrorAction SilentlyContinue) }
     $found = @()
-    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue)) {
-        if ($p.Id -eq $PID) { continue }
-        $cmd = ''
-        try { $cmd = [string]$p.CommandLine } catch { continue }
+    foreach ($p in $all) {
+        $procId = 0; $cmd = ''; $started = $null
+        try {
+            if ($onWindows) { $procId = [int]$p.ProcessId; $cmd = [string]$p.CommandLine; $started = $p.CreationDate }
+            else { $procId = [int]$p.Id; $cmd = [string]$p.CommandLine; $started = $p.StartTime }
+        } catch { continue }
+        if ($procId -eq $PID -or $null -eq $started) { continue }
         if (-not $cmd -or $cmd -notmatch '(reach\.ps1["'']?\s+run|Run-Lane\.ps1["'']?)(\s+["'']?([^\s"'']+))?') { continue }
         $named = 'build'
         if ($Matches[3] -and $Matches[3] -notlike '-*') { $named = $Matches[3] }
         if ($cmd -match '-Lane\s+["'']?([^\s"'']+)') { $named = $Matches[1] }
         if ($named -ne $laneConfig.Name) { continue }
         if ($cmd -match '-(Status|Follow|Check|Watch|Stop|SelfTest|CloseFinished)\b') { continue }
-        $started = $null
-        try { $started = $p.StartTime } catch { continue }
-        $found += [pscustomobject]@{ Id = $p.Id; Started = $started; Line = ('pid {0}: {1}' -f $p.Id, $cmd.Trim()) }
+        $found += [pscustomobject]@{ Id = $procId; Started = $started; Line = ('pid {0}: {1}' -f $procId, $cmd.Trim()) }
     }
     return $found
 }
@@ -342,8 +347,10 @@ function Invoke-LaneClose {
     <#
         Close the windows whose run has ended. What holds the lane is the lock's to say, as for -Check, so
         the live supervisor is never one; what began before it, or before the newest ledger when nothing
-        holds it, has ended. The newest crashed one is kept, its window holding what the ledger's line may
-        not, and so is one that began after either, refused at a guard and saying why only in its window.
+        holds it, has ended. The crashed run's window is kept, holding what the ledger's line may not, and
+        so is one that began after either, refused at a guard and saying why only in its window. The crashed
+        run's is the newest begun before its ledger, not the newest of all: a relaunch refused after the
+        crash -- at the uncommitted-work guard, say, over what the crash left -- begins later still.
     #>
     param([string]$Root)
     $holder = & $script:HolderProbe
@@ -362,18 +369,21 @@ function Invoke-LaneClose {
         $ends = @(Read-LinesUtf8 $ledger | Where-Object { $_ -match $script:EndPattern })
         if ($ends.Count -gt 0 -and (Get-EndCode $ends[-1]) -eq 4) { $crashed = $true }
     }
+    $bound = $holderSince
+    if (-not $holder) { $bound = $ledgerMade }
     $windows = @(& $script:WindowProbe | Sort-Object Started)
-    $newest = $null
-    if ($windows.Count -gt 0) { $newest = $windows[-1] }
+    $crashWindow = $null
+    if ($null -ne $bound) {
+        $before = @($windows | Where-Object { $_.Started -le $bound.AddSeconds(2) })
+        if ($before.Count -gt 0) { $crashWindow = $before[-1] }
+    }
     $now = Get-Date
     $closed = 0
     foreach ($w in $windows) {
         if ($w.Id -eq $holderPid) { continue }
-        $bound = $holderSince
-        if (-not $holder) { $bound = $ledgerMade }
         if (($now - $w.Started) -lt $script:FreshWindow) { Out-Watch "kept: $($w.Line) -- it began under two minutes ago and may not have taken the lane yet."; continue }
         if ($null -eq $bound -or $w.Started -gt $bound.AddSeconds(2)) { Out-Watch "kept: $($w.Line) -- it began after the run now on record, so it stopped at a guard and its window says why."; continue }
-        if (-not $holder -and $crashed -and $w -eq $newest) { Out-Watch "kept: $($w.Line) -- its run crashed, and its window may hold what the ledger does not."; continue }
+        if (-not $holder -and $crashed -and $w -eq $crashWindow) { Out-Watch "kept: $($w.Line) -- its run crashed, and its window may hold what the ledger does not."; continue }
         try { & $script:WindowCloser $w.Id; $closed++; Out-Watch "closed: $($w.Line)" }
         catch { Out-Watch "kept: $($w.Line) -- closing it failed: $($_.Exception.Message)" }
     }
@@ -751,7 +761,28 @@ function Invoke-SelfTest {
         (Get-Item -LiteralPath (Split-Path -Parent $script:WatchLedger)).CreationTime = (Get-Date).AddMinutes(-30)
         $c = Invoke-CapturedClose @((New-Window 4242 60), (New-Window 4243 40))
         Assert (($c -contains 4242) -and -not ($c -contains 4243)) 'after a crash the newest window is kept and an older one closed'
+        $c = Invoke-CapturedClose @((New-Window 4242 60), (New-Window 4243 40), (New-Window 4244 10))
+        Assert (($c -contains 4242) -and -not ($c -contains 4243) -and -not ($c -contains 4244)) 'after a crash and a relaunch refused at a guard, both the crashed window and the refused one are kept'
         $script:WindowProbe = $savedWindows; $script:WindowCloser = $savedCloser
+
+        # The real probe, on a stand-in naming this lane: every case above stands in for it, and it once
+        # found nothing at all on 5.1 while each of them passed.
+        $shell = (Get-Process -Id $PID).Path
+        $launch = @{ FilePath = $shell; PassThru = $true
+                     ArgumentList = @('-NoProfile', '-Command', ('Start-Sleep 60; # Run-Lane.ps1 {0}' -f $laneConfig.Name)) }
+        if ((-not (Test-Path variable:IsWindows)) -or $IsWindows) { $launch.WindowStyle = 'Hidden' }
+        $standIn = Start-Process @launch
+        try {
+            $seen = @()
+            foreach ($try in 1..20) {
+                $seen = @(Get-LaneWindows | Where-Object { $_.Id -eq $standIn.Id })
+                if ($seen.Count -gt 0) { break }
+                Start-Sleep -Milliseconds 250
+            }
+            Assert (($seen.Count -eq 1) -and ($null -ne $seen[0].Started)) 'the real window probe finds a window naming this lane, with when it began'
+        } finally {
+            Stop-Process -Id $standIn.Id -Force -ErrorAction SilentlyContinue
+        }
     } finally {
         $script:WatchPoll = $savedPoll; $script:HolderProbe = $savedHolder; $script:TipProbe = $savedTip
         $script:WatchMaxPolls = 0
