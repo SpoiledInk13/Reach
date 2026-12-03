@@ -288,15 +288,17 @@ its state, its startup, what it saves, what its tests read — and nothing centr
 every unit appends to is a file every builder conflicts in and a unit built and never started is a unit someone
 forgot to list there. A file grown past the cap `source` sets holds more than one responsibility: split one out
 along a named pattern — an installer, a strategy registry, a record beside its owner, a rule chain, a value type —
-never by moving lines, which leaves the same tangle in two files. The gate's `SourceCaps` counts the lines; review
-judges the pattern.
+never by moving lines, which leaves the same tangle in two files. A unit that shrinks a listed file lowers its line
+in the same commit, and deletes it once the file is under the cap: a line left where it stood is room to grow back
+into, so the gate fails until it moves. The gate's `SourceCaps` counts the lines; review judges the pattern.
 
 **What the analyzers find only shrinks.** The project's code-smell and duplication detectors run in a tier, and
 `findings` holds what they find per file and rule to a committed baseline: a count past its line, or a file and
 rule it does not list, fails. Fix a finding the way you split a file, by moving a responsibility into a named
 pattern — never with a suppression comment. A rule wrong for the codebase is the owner's to silence, for the
 whole of it, in the analyzer's configuration with its reason. A unit that leaves a file with fewer findings runs
-`findings -Lower` and commits what it writes.
+`findings -Lower` and commits what it writes; the tier fails until it does, so a fixed finding cannot come back
+unnoticed. A suppressed finding is still counted.
 
 **Respect the spine's hard constraints without being asked.** They are the project's rather than any
 one claim's, so a unit document does not restate them and a claim that never mentions one is still

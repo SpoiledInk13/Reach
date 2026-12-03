@@ -485,7 +485,7 @@ one that measured something.
 | Check | Fails when |
 |---|---|
 | `DocumentCaps` | a document outgrows its line cap, a cap was never set, or nothing was measured at all |
-| `SourceCaps` | a source file grows past the cap `source` sets, or a file listed as past it when the cap was set grows past its listed length or no longer exists. N/A with no `source` |
+| `SourceCaps` | a source file grows past the cap `source` sets, or a file listed as past it when the cap was set grows past its listed length, stands shorter than it without its line lowered, falls under the cap without its line deleted, or no longer exists. N/A with no `source` |
 | `ArchiveImmutable` | the archive is edited, renamed or pruned — in the working tree or in a commit this branch carries, and additions are fine. N/A with no archive, or with documents git does not hold |
 | `ClaimsAreProven` | a unit is marked built with claims nothing proves; evidence names a claim no document makes; an `*(owed)*` mark sits where it should not; a built unit holds a question it does not owe |
 | `ContractIsDeclared` | a roster row has no unit document, a document's `**Contract:**` header is neither `none` nor `partial`, or prose asserts a unit's contract state that only its header may state |
@@ -526,33 +526,37 @@ Your tiers are yours. The **contract** between them is not:
 A code-smell or duplication detector that only reports gets read for a while and then not at all: one
 project ran SonarQube's C# rules as an advisor for months, tuned the report with care, and ended with as
 many findings as it began. So reach does not ship a detector — they are per language — but holds whatever
-yours finds. The tier that runs the analyzers writes SARIF into `findings.sarif`, which Roslyn analyzers,
+yours finds. The tier that runs the analyzers writes SARIF into the folder `findings.sarif` names, which Roslyn analyzers,
 ESLint, ruff, Semgrep and jscpd all can, and then runs:
 
 ```shell
-pwsh Scripts/reach.ps1 findings          # fail on a count past the baseline, or a file and rule it does not list
+pwsh Scripts/reach.ps1 findings          # fail on a count past the baseline, a file and rule it does not list, or a count that fell
 pwsh Scripts/reach.ps1 findings -Lower   # write what fell; never raises a count
-pwsh Scripts/reach.ps1 findings -Seed    # once, at adoption
+pwsh Scripts/reach.ps1 findings -Seed -From <tree>,<tree>   # once, at adoption: the most each count stood at over every tree
 ```
 
 Findings are counted per file and rule, never by line, so moving code does not churn the list. A finding
-is fixed by moving a responsibility into a named pattern, never by a suppression comment; a rule wrong for
-the codebase is silenced in the analyzer's own configuration, for all of it, with its reason. Nothing to
-read is refused rather than passed, since a tier whose analyzers wrote nowhere would otherwise pass forever.
+is fixed by moving a responsibility into a named pattern, never by a suppression comment, so a suppressed
+finding is still counted; a rule wrong for the codebase is silenced in the analyzer's own configuration, for
+all of it, with its reason. A count that fell fails until `-Lower` writes it, so a fixed finding cannot come
+back unnoticed. Nothing to read is refused rather than passed, since a tier whose analyzers wrote nowhere
+would otherwise pass forever.
 
 ### `Prove-Gate.ps1` and `Prove-Lanes.ps1` — evidence none of it is decoration
 
-A hundred and ten controls across two suites, run together:
+A hundred and twenty-seven controls across two suites, run together:
 
 ```shell
 pwsh Scripts/reach.ps1 prove
 ```
 
-**Thirty-eight gate and findings controls.** Twenty-eight each break one thing, require the gate to go red **for
-that specific check**, restore it, and require green again. Five require a green to mean what it says: a check
-with nothing to measure says `N/A` rather than passing in silence, and evidence outside the root counts. Five
-drive `findings`: a finding past its baseline fails naming the file and the rule, one held at it passes, no
-SARIF to read is refused rather than passed, a baseline is never seeded twice, and `-Lower` never raises a count.
+**Forty-five gate and findings controls.** Thirty each break one thing, require the gate to go red **for
+that specific check**, restore it, and require green again. Six require a green to mean what it says: a check
+with nothing to measure says `N/A` rather than passing in silence, evidence outside the root counts, and a
+listed path may hold a space. Nine drive `findings`: a finding past its baseline fails naming the file and the
+rule, one held at it passes, no SARIF to read is refused rather than passed, a baseline is never seeded twice,
+`-Lower` never raises a count, a count that fell fails until it is written, a suppressed finding is still
+counted, a path with a space reads back, and a seed over several trees keeps the most each count stood at.
 
 **Eighty-two lane, landing, supervisor, audit, disk and overlay controls.** Each breaks one assumption landing depends
 on and requires the refusal to come from the guard it names — the integration branch being checked out,
@@ -639,7 +643,7 @@ Early, and honest about which parts have been through a fire.
 
 **Proven:** the gate and its ten checks, the findings baseline, the tier contract, the lane and landing guards, the
 builder split, the supervisor's decision about whether a run did anything, and an overlay's promotion,
-hooks and backup — a hundred and twenty controls, each watched to fail for its own named reason and pass again, by a script you can run.
+hooks and backup — a hundred and twenty-seven controls, each watched to fail for its own named reason and pass again, by a script you can run.
 
 **Weathered on one project:** the commands, lanes, builders and the unattended supervisor drive one
 downstream project daily, and most recent fixes are seams it found — a lane verb that only worked from

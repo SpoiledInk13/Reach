@@ -8,22 +8,30 @@
     A detector that only reports is read for a while and then not at all: one project ran SonarQube's C# rules
     for months as an advisor, tuned the report carefully, and finished with as many findings as it started,
     because nothing made a new one cost anything. So the findings are counted per file and rule and held to a
-    committed list. A count past its line fails, a file and rule the list does not hold may hold none, and the
-    list may fall and never rise -- the shape the source caps take, for the same reason.
+    committed list. A count past its line fails, a file and rule the list does not hold may hold none, and a
+    count below its line fails until -Lower writes it, so a finding fixed cannot come back unnoticed: the list
+    may fall and never rise -- the shape the source caps take, for the same reason.
 
     The analyzers are the project's, chosen at adoption: Roslyn analyzers for C#, ESLint for JavaScript and
     TypeScript, ruff for Python, a clone detector for duplication. Nearly every one writes SARIF, and this reads
     nothing else, so it is the same comparator whatever the language. The tier that runs them writes SARIF into
-    `findings.sarif` and then runs this; a stale folder is the tier's to clear first, since a file left from an
-    earlier run would be counted as if it were found today.
+    the folder `findings.sarif` names and then runs this; a stale folder is the tier's to clear first, since a
+    file left from an earlier run would be counted as if it were found today.
 
-    A finding is fixed by moving a responsibility into a named pattern, never by a suppression comment. A rule
-    wrong for the codebase is silenced in the analyzer's own configuration, for the whole of it, with its reason.
+    A finding is fixed by moving a responsibility into a named pattern, never by a suppression comment, so a
+    suppressed result is counted as found: skipped, a suppression comment would be the one fix that passes. A
+    rule wrong for the codebase is silenced in the analyzer's own configuration, for the whole of it, with its
+    reason, and a rule silenced there emits no result at all.
 
     `findings`: { "sarif": "artifacts/sarif", "baseline": "Scripts/findings-baseline.txt", "skip": ["/Generated/"] }
 
 .PARAMETER Seed
     Write the baseline from these findings. Refused when one exists: it is seeded once, at adoption.
+
+.PARAMETER From
+    With -Seed: the working trees to seed from, comma-separated -- the integration branch's and every lane's,
+    each having run the tier into its own `sarif` folder. The baseline keeps the most each file and rule stood at in any of
+    them, so no lane's held work fails the day it arrives. Without it, this tree alone.
 
 .PARAMETER Lower
     Write every count that fell, deleting what reached zero. Never raises one. A file this tree does not hold
@@ -35,7 +43,7 @@
     Exit 0 pass, 1 fail, 2 refused or nothing to read.
 #>
 [CmdletBinding()]
-param([switch]$Seed, [switch]$Lower, [string]$Root)
+param([switch]$Seed, [switch]$Lower, [string[]]$From, [string]$Root)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -57,51 +65,82 @@ if (-not $sarifRel -or -not $baselineRel) {
     Write-Host 'REFUSED: `findings` needs both `sarif` (the folder the analyzers write) and `baseline` (the list).' -ForegroundColor Red
     exit 2
 }
-$sarifDir = Join-Path $RepoRoot $sarifRel
 $baselinePath = Join-Path $RepoRoot $baselineRel
-$sarifFiles = @(if (Test-Path -LiteralPath $sarifDir) { Get-ChildItem -LiteralPath $sarifDir -Recurse -Filter *.sarif -File })
-if ($sarifFiles.Count -eq 0) {
-    # Nothing to read is not nothing found: a tier whose analyzers wrote nowhere would otherwise pass forever.
-    Write-Host ("REFUSED: no .sarif under {0}. The tier runs the analyzers first, writing SARIF there." -f $sarifRel) -ForegroundColor Red
+
+if ($From -and -not $Seed) {
+    Write-Host 'REFUSED: -From names the trees a seed reads. A check reads this tree alone.' -ForegroundColor Red
     exit 2
 }
+$trees = @($RepoRoot)
+if ($From) {
+    $trees = @()
+    # Comma-separated, since an array does not survive -File or the shim's pass-through as one.
+    foreach ($t in @($From | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })) {
+        if (-not (Test-Path -LiteralPath $t -PathType Container)) {
+            Write-Host ("REFUSED: -From {0} is not a directory." -f $t) -ForegroundColor Red
+            exit 2
+        }
+        $trees += (Resolve-Path -LiteralPath $t).Path
+    }
+}
 
-$rootUri = ([System.Uri]((Resolve-Path -LiteralPath $RepoRoot).Path.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar)).AbsoluteUri
-
-function Get-Relative([string]$Uri, $Run) {
-    # SARIF names a file by an absolute URI, or by one relative to a base its run declares; anything outside
-    # the repository is not the project's.
+function Get-Relative([string]$Uri, [string]$RootUri) {
+    # SARIF names a file by an absolute URI, or by one relative to the tree the analyzers ran in; anything
+    # outside that tree is not the project's.
     $u = $Uri
     if ($u -notmatch '^[a-zA-Z][a-zA-Z0-9+.-]*:') {
         return [System.Uri]::UnescapeDataString($u).Replace('\', '/').TrimStart('/')
     }
-    if (-not $u.StartsWith($rootUri, [System.StringComparison]::OrdinalIgnoreCase)) { return $null }
-    return [System.Uri]::UnescapeDataString($u.Substring($rootUri.Length)).Replace('\', '/')
+    if (-not $u.StartsWith($RootUri, [System.StringComparison]::OrdinalIgnoreCase)) { return $null }
+    return [System.Uri]::UnescapeDataString($u.Substring($RootUri.Length)).Replace('\', '/')
 }
 
-$found = @{}
 $sample = @{}
-foreach ($file in $sarifFiles) {
-    $doc = Read-TextUtf8 $file.FullName | ConvertFrom-Json
-    foreach ($run in (ConvertTo-Array (Get-Field $doc 'runs' @()))) {
-        foreach ($r in (ConvertTo-Array (Get-Field $run 'results' @()))) {
-            if ((Get-Field $r 'level' '') -eq 'none') { continue }
-            # never @() around ConvertTo-Array: it returns one array, and @() wraps it into a count of one
-            $suppressions = ConvertTo-Array (Get-Field $r 'suppressions' @())
-            if ($suppressions.Count -gt 0) { continue }
-            $locations = ConvertTo-Array (Get-Field $r 'locations' @())
-            if ($locations.Count -eq 0) { continue }
-            $artifact = Get-Field (Get-Field $locations[0] 'physicalLocation' $null) 'artifactLocation' $null
-            $uri = [string](Get-Field $artifact 'uri' '')
-            if (-not $uri) { continue }
-            $rel = Get-Relative $uri $run
-            if (-not $rel) { continue }
-            if (@($skips | Where-Object { $rel.Contains($_) }).Count -gt 0) { continue }
-            $rule = [string](Get-Field $r 'ruleId' 'unnamed')
-            $key = "$rule $rel"
-            if ($found.ContainsKey($key)) { $found[$key]++ } else { $found[$key] = 1 }
-            if (-not $sample.ContainsKey($rule)) { $sample[$rule] = [string](Get-Field (Get-Field $r 'message' $null) 'text' '') }
+function Read-Findings([string]$Tree) {
+    # One tree's findings per file and rule, summed over every SARIF file its tier wrote.
+    $dir = Join-Path $Tree $sarifRel
+    $files = @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Recurse -Filter *.sarif -File })
+    if ($files.Count -eq 0) {
+        # Nothing to read is not nothing found: a tier whose analyzers wrote nowhere would otherwise pass forever.
+        $where = $sarifRel
+        if ($Tree -ne $RepoRoot) { $where = $dir }
+        Write-Host ("REFUSED: no .sarif under {0}. The tier runs the analyzers first, writing SARIF there." -f $where) -ForegroundColor Red
+        exit 2
+    }
+    $rootUri = ([System.Uri]($Tree.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar)).AbsoluteUri
+    $counts = @{}
+    foreach ($file in $files) {
+        $doc = Read-TextUtf8 $file.FullName | ConvertFrom-Json
+        foreach ($run in (ConvertTo-Array (Get-Field $doc 'runs' @()))) {
+            foreach ($r in (ConvertTo-Array (Get-Field $run 'results' @()))) {
+                if ((Get-Field $r 'level' '') -eq 'none') { continue }
+                # A suppressed result is counted, whatever its `suppressions` say: a suppression comment is the one
+                # fix this list refuses, and skipped it would be the one that passes.
+                $locations = ConvertTo-Array (Get-Field $r 'locations' @())
+                if ($locations.Count -eq 0) { continue }
+                $artifact = Get-Field (Get-Field $locations[0] 'physicalLocation' $null) 'artifactLocation' $null
+                $uri = [string](Get-Field $artifact 'uri' '')
+                if (-not $uri) { continue }
+                $rel = Get-Relative $uri $rootUri
+                if (-not $rel) { continue }
+                if (@($skips | Where-Object { $rel.Contains($_) }).Count -gt 0) { continue }
+                $rule = [string](Get-Field $r 'ruleId' 'unnamed')
+                $key = "$rule $rel"
+                if ($counts.ContainsKey($key)) { $counts[$key]++ } else { $counts[$key] = 1 }
+                if (-not $sample.ContainsKey($rule)) { $sample[$rule] = [string](Get-Field (Get-Field $r 'message' $null) 'text' '') }
+            }
         }
+    }
+    return $counts
+}
+
+# Over several trees, the most each file and rule stood at in any of them: summed, a finding every lane
+# carries would count once per lane.
+$found = @{}
+foreach ($tree in $trees) {
+    $counts = Read-Findings $tree
+    foreach ($k in $counts.Keys) {
+        if (-not $found.ContainsKey($k) -or $counts[$k] -gt $found[$k]) { $found[$k] = $counts[$k] }
     }
 }
 $total = 0; foreach ($v in $found.Values) { $total += $v }
@@ -126,7 +165,9 @@ if ($Seed) {
         exit 2
     }
     Write-Baseline $found
-    Write-Host ("SEEDED: {0} findings in {1} file-and-rule entries, written to {2}" -f $total, $found.Count, $baselineRel) -ForegroundColor Green
+    $over = ''
+    if ($trees.Count -gt 1) { $over = " (the most each stood at over $($trees.Count) trees)" }
+    Write-Host ("SEEDED: {0} findings in {1} file-and-rule entries{2}, written to {3}" -f $total, $found.Count, $over, $baselineRel) -ForegroundColor Green
     exit 0
 }
 
@@ -136,7 +177,8 @@ if (Test-Path -LiteralPath $baselinePath) {
     foreach ($line in ((Read-TextUtf8 $baselinePath) -split "`r?`n")) {
         $n++
         if ($line -match '^\s*(#|$)') { continue }
-        if ($line -notmatch '^\s*(\d+)\s+(\S+)\s+(\S+)\s*$') {
+        # Everything after the rule is the path, which may hold spaces: the seed writes it so.
+        if ($line -notmatch '^\s*(\d+)\s+(\S+)\s+(\S.*?)\s*$') {
             Write-Host ("FAIL: {0}:{1} is not '<count> <rule> <path>': {2}" -f $baselineRel, $n, $line) -ForegroundColor Red
             exit 1
         }
@@ -166,13 +208,22 @@ if ($Lower) {
     Write-Host ("LOWERED: {0} entries fell" -f $fell.Count) -ForegroundColor Green
 }
 
+$failed = $false
 if ($over.Count -gt 0) {
     Write-Host ("FAIL: {0} file-and-rule counts past {1} ({2} findings)" -f $over.Count, $baselineRel, $total) -ForegroundColor Red
     $over | Sort-Object | ForEach-Object { Write-Host $_ }
     Write-Host '  A finding is fixed by moving a responsibility into a named pattern, never by a suppression comment.'
-    exit 1
+    $failed = $true
 }
-$note = ''
-if ($fell.Count -gt 0 -and -not $Lower) { $note = "; $($fell.Count) entries fell, -Lower writes them" }
-Write-Host ("PASS: {0} findings, none past {1}{2}" -f $total, $baselineRel, $note) -ForegroundColor Green
+if ($fell.Count -gt 0 -and -not $Lower) {
+    # A count left above what stands is room for a fixed finding to come back unnoticed.
+    Write-Host ("FAIL: {0} file-and-rule counts fell below {1}. Run findings -Lower and commit what it writes: the list holds a count where it fell." -f $fell.Count, $baselineRel) -ForegroundColor Red
+    $fell | Sort-Object | ForEach-Object {
+        $now = 0; if ($found.ContainsKey($_)) { $now = $found[$_] }
+        Write-Host ("  {0}: {1} {2}, listed at {3}" -f $_.Substring($_.IndexOf(' ') + 1), $_.Split(' ')[0], $now, $listed[$_])
+    }
+    $failed = $true
+}
+if ($failed) { exit 1 }
+Write-Host ("PASS: {0} findings, none past {1}" -f $total, $baselineRel) -ForegroundColor Green
 exit 0

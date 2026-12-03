@@ -226,9 +226,10 @@ to it, nothing that runs may claim otherwise.
 project's languages offer and propose the free, local ones: Roslyn analyzers for C# (SonarAnalyzer and
 Microsoft's .NET analyzers), ESLint for JavaScript and TypeScript, ruff for Python, and a clone detector
 for duplication, which no linter sees — jscpd, or PMD's CPD where Java is acceptable. Nothing leaves the
-machine for any of them. Wire them into a tier that clears and writes SARIF into `findings.sarif` and then
-runs `Scripts/reach.ps1 findings`, and seed the baseline once with `-Seed`, from the integration branch and
-every lane's tip, keeping the most each file and rule stood at. **Never offer a report-only setup**: an
+machine for any of them. Wire them into a tier that clears and writes SARIF into the folder `findings.sarif`
+names and then runs `Scripts/reach.ps1 findings`, and seed the baseline once, from the integration branch and
+every lane's tip: run the tier in each of those trees, then `Scripts/reach.ps1 findings -Seed -From
+<tree>,<tree>,...`, which keeps the most each file and rule stood at in any of them. **Never offer a report-only setup**: an
 advisor nobody is held to is read for a month and then not at all, and one project ended a season of
 careful tuning with as many findings as it began. Report the first measurement, by rule and by file,
 before writing the baseline — it is the backlog the owner is about to take on, and theirs to see first. **A

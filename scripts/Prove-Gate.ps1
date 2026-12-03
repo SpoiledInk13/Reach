@@ -306,6 +306,15 @@ $controls = @(
        Break = { Remove-Item -LiteralPath (Join-Path $Fixture 'src/Big.cs') -Force }
        Says = 'no longer exists' }
 
+    @{ Check = 'SourceCaps'; What = 'a listed file shrinks and its line stays where it stood'
+       Break = { # Left at 40, the line is room to grow back into: a split undone would pass.
+                 Write-File 'src/Big.cs' ((1..35 | ForEach-Object { "// line $_" }) -join "`n") }
+       Says = 'Lower its line in Scripts/oversize-files.txt to 35' }
+
+    @{ Check = 'SourceCaps'; What = 'a listed file is split under the cap and keeps its line'
+       Break = { Write-File 'src/Big.cs' ((1..12 | ForEach-Object { "// line $_" }) -join "`n") }
+       Says = 'under the cap of 30, and still listed at 40' }
+
     @{ Check = 'DocLinks'; What = 'a maintained document links to nothing'
        Break = { Add-Content -LiteralPath (Join-Path $Fixture 'Docs/ARCHITECTURE.md') -Value 'See [the plan](../Docs/plan.md).' } }
 
@@ -401,10 +410,15 @@ $greens = @(
        NotApplicable = $true
        Set = { Set-Config '"integration": { "mode": "push" },' } }
 
+    @{ Check = 'SourceCaps'; What = 'reads a listed path with a space in it'
+       NotApplicable = $false
+       Set = { # A Unity project's folders hold spaces; a path read as one word failed every line naming one.
+               Write-File 'src/My Dir/Spaced.cs' ((1..35 | ForEach-Object { "// line $_" }) -join "`n")
+               Add-Content -LiteralPath (Join-Path $Fixture 'Scripts/oversize-files.txt') -Value '35 src/My Dir/Spaced.cs' } }
+
     @{ Check = 'SourceCaps'; What = 'is not applicable where no source is declared'
        NotApplicable = $true
-       Set = { Write-File 'process.json' ((Read-TextUtf8 (Join-Path $Fixture 'process.json')) -replace '(?m)^\s*"source":.*?
-', '') } }
+       Set = { Write-File 'process.json' ((Read-TextUtf8 (Join-Path $Fixture 'process.json')) -replace '(?m)^\s*"source":.*\r?\n', '') } }
 
     @{ Check = 'ClaimsAreProven'; What = 'counts evidence found outside the root through ../'
        NotApplicable = $false
@@ -450,11 +464,19 @@ function Invoke-Findings {
     return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
 }
 function Write-Sarif {
-    param([int]$Count)
-    $uri = ([System.Uri](Join-Path $Fixture 'src/Widget.cs')).AbsoluteUri
-    $results = @(1..$Count | ForEach-Object { '{ "ruleId": "S3358", "level": "warning", "message": { "text": "nested ternary" }, "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "' + $uri + '" } } } ] }' }) -join ', '
-    Write-File 'artifacts/sarif/fixture.sarif' ('{ "version": "2.1.0", "runs": [ { "results": [ ' + $results + ' ] } ] }')
+    # $Count findings in $Path, the last $Suppressed of them carrying an in-source suppression, written under
+    # $Tree's sarif folder -- the fixture's, or a stand-in lane's.
+    param([int]$Count, [string]$Path = 'src/Widget.cs', [int]$Suppressed = 0, [string]$Tree = $Fixture)
+    $uri = ([System.Uri](Join-Path $Tree $Path)).AbsoluteUri
+    $results = @(1..$Count | ForEach-Object {
+        $mark = ''
+        if ($_ -gt ($Count - $Suppressed)) { $mark = ', "suppressions": [ { "kind": "inSource" } ]' }
+        '{ "ruleId": "S3358", "level": "warning", "message": { "text": "nested ternary" }, "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "' + $uri + '" } } } ]' + $mark + ' }' }) -join ', '
+    $file = Join-Path $Tree 'artifacts/sarif/fixture.sarif'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
+    [System.IO.File]::WriteAllText($file, ('{ "version": "2.1.0", "runs": [ { "results": [ ' + $results + ' ] } ] }'))
 }
+$LaneTree = $Fixture + '-lane'
 $findingControls = @(
     @{ What = 'a finding past its baseline fails, naming the file and the rule'
        Run = { Write-Sarif 1; $null = Invoke-Findings @('-Seed'); Write-Sarif 2; Invoke-Findings }
@@ -471,10 +493,25 @@ $findingControls = @(
     @{ What = '-Lower writes what fell and never raises a count'
        Run = { Write-Sarif 2; $null = Invoke-Findings @('-Seed'); Write-Sarif 1; $null = Invoke-Findings @('-Lower'); Write-Sarif 2; Invoke-Findings }
        Code = 1; Says = 'S3358 2, listed at 1' }
+    @{ What = 'a count that fell fails until -Lower writes it'
+       Run = { Write-Sarif 2; $null = Invoke-Findings @('-Seed'); Write-Sarif 1; Invoke-Findings }
+       Code = 1; Says = 'fell below[\s\S]*src/Widget\.cs: S3358 1, listed at 2' }
+    @{ What = 'a suppressed finding is still counted'
+       Run = { Write-Sarif 2; $null = Invoke-Findings @('-Seed'); Write-Sarif 2 -Suppressed 1; $null = Invoke-Findings @('-Lower'); Write-Sarif 3 -Suppressed 2; Invoke-Findings }
+       Code = 1; Says = 'S3358 3, listed at 2' }
+    @{ What = 'a path with a space reads back from the baseline it seeded'
+       Run = { Write-Sarif 1 -Path 'src/My Dir/Spaced.cs'; $null = Invoke-Findings @('-Seed'); Invoke-Findings }
+       Code = 0; Says = 'PASS: 1 findings' }
+    @{ What = 'a seed from several trees keeps the most each file and rule stood at'
+       Run = { Write-Sarif 1; Write-Sarif 3 -Tree $LaneTree
+               $null = Invoke-Findings @('-Seed', '-From', ($Fixture + ',' + $LaneTree))
+               Write-Sarif 3; Invoke-Findings }
+       Code = 0; Says = 'PASS: 3 findings' }
 )
 foreach ($fc in $findingControls) {
     $name = "Findings: {0}" -f $fc.What
     New-Fixture
+    if (Test-Path -LiteralPath $LaneTree) { Remove-Item -LiteralPath $LaneTree -Recurse -Force }
     $got = & $fc.Run
     if ($got.Code -ne $fc.Code -or $got.Output -notmatch $fc.Says) {
         $failures.Add("$name -- exit $($got.Code), expected $($fc.Code) saying /$($fc.Says)/: $($got.Output)") | Out-Null
@@ -484,7 +521,7 @@ foreach ($fc in $findingControls) {
     Write-Host ("  proven      {0}" -f $name) -ForegroundColor Green
 }
 
-foreach ($path in @($Fixture, $Outside)) {
+foreach ($path in @($Fixture, $Outside, $LaneTree)) {
     if (-not $Keep -and (Test-Path -LiteralPath $path)) {
         Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
     }

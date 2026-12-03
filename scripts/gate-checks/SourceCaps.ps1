@@ -10,8 +10,11 @@
 
     So a cap is set in process.json's `source`, and the files already past it when it was set are
     listed at the length each stood at, so nobody's held work fails on the day the cap arrives. A
-    listed file may shrink and may never grow; the split that brings one under the cap deletes its
-    line, and a listed file that no longer exists fails until its line goes. The gate counts lines.
+    listed file may shrink and may never grow, and its line moves with it: one shorter than its line
+    fails until the line is lowered to it, one brought under the cap fails until its line is deleted,
+    and one that no longer exists fails until its line goes. A line left high is room to grow back
+    into unnoticed: a file split from 30 lines to 12 grew back to 30 and passed. The gate counts lines,
+    and a path may hold spaces, since everything after the count is the path.
     Whether a split followed a responsibility into a named pattern -- an installer, a strategy
     registry, a record beside its owner, a rule chain, a value type -- rather than moving lines into a
     second file is review's to judge, and the build skill says which.
@@ -45,7 +48,7 @@ function Test-SourceCaps {
             foreach ($line in ((Read-TextUtf8 $listPath) -split "`r?`n")) {
                 $n++
                 if ($line -match '^\s*(#|$)') { continue }
-                if ($line -notmatch '^\s*(\d+)\s+(\S+)\s*$') {
+                if ($line -notmatch '^\s*(\d+)\s+(\S.*?)\s*$') {
                     Add-Failure ("{0}:{1} is not '<lines> <path>': {2}" -f $listRel, $n, $line)
                     continue
                 }
@@ -70,6 +73,12 @@ function Test-SourceCaps {
             if ($listed.ContainsKey($rel)) {
                 if ($lines -gt $listed[$rel]) {
                     Add-Failure ("{0} is {1} lines, past the {2} it is listed at. A listed file only shrinks: split a responsibility out of it into a named pattern to make room for what you are adding." -f $rel, $lines, $listed[$rel])
+                }
+                elseif ($lines -le $cap) {
+                    Add-Failure ("{0} is {1} lines, under the cap of {2}, and still listed at {3}. Delete its line in {4}: listed, it could grow back past the cap unnoticed." -f $rel, $lines, $cap, $listed[$rel], $listRel)
+                }
+                elseif ($lines -lt $listed[$rel]) {
+                    Add-Failure ("{0} is {1} lines and listed at {2}. Lower its line in {3} to {1}: a listed file only shrinks, and its line is what holds it there." -f $rel, $lines, $listed[$rel], $listRel)
                 }
             }
             elseif ($lines -gt $cap) {
