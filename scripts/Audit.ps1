@@ -114,6 +114,13 @@ if (-not $documents.Committed -and -not $documents.Backup) {
             'set documents.backup to a folder outside the repository, and install templates/hooks/post-commit'
 }
 
+if (-not (Get-Field $Process 'source' $null)) {
+    Add-Gap 'no source cap declared' 'Nothing holds a file to one responsibility, so the file every unit edits grows until every builder conflicts in it.' 'add source { dirs, extensions, cap, list }, listing the files already past the cap'
+}
+if (-not (Get-Field $Process 'findings' $null)) {
+    Add-Gap 'no findings baseline declared' 'No detector holds code smells or duplication, or one reports and nothing makes its findings fall.' 'run the language''s analyzers in a tier writing SARIF, add findings { sarif, baseline }, and seed it with reach.ps1 findings -Seed'
+}
+
 $tiers = ConvertTo-Array (Get-Field $Process 'tiers' @())
 if ($tiers.Count -eq 0) {
     Add-Gap 'no tiers declared' 'Verify-All has nothing to run, so a green verdict covers only the gate.' 'add tiers, cheapest first'

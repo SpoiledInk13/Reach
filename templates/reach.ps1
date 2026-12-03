@@ -15,6 +15,7 @@
       pwsh Scripts/reach.ps1 backup          mirror an overlay's uncommitted documents, and commit the mirror
       pwsh Scripts/reach.ps1 run <lane>      run a lane unattended
       pwsh Scripts/reach.ps1 audit           what this repo is missing, against the installed version
+      pwsh Scripts/reach.ps1 findings        hold what the analyzers found to a list that only shrinks
       pwsh Scripts/reach.ps1 prove           the plugin's own negative controls, gate and lanes
 
     Anything after the verb is passed straight through:
@@ -48,6 +49,7 @@ $verbs = @{
     'backup' = 'Backup.ps1'
     'run'   = 'Run-Lane.ps1'
     'audit' = 'Audit.ps1'
+    'findings' = 'Findings.ps1'
     'clean' = 'Clean-Disk.ps1'
     'prove' = 'Prove-Gate.ps1'
 }

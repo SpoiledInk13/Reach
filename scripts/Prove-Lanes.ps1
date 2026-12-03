@@ -645,6 +645,18 @@ Test-Control 'audit reports an unseeded lane and a missing shim' {
     return $true
 }
 
+Test-Control 'audit names a missing source cap and findings baseline, and neither once declared' {
+    $repo = New-Fixture
+    $bare = Invoke-Script (Join-Path $PSScriptRoot 'Audit.ps1') @('-Root', $repo)
+    if ($bare.Output -notmatch 'no source cap declared') { return "a repository with no source cap was not told: $($bare.Output)" }
+    if ($bare.Output -notmatch 'no findings baseline declared') { return "a repository with no findings baseline was not told: $($bare.Output)" }
+    Set-ProcessField -Repo $repo -Name 'source' -Value ([pscustomobject]@{ dirs = @('src'); cap = 600 })
+    Set-ProcessField -Repo $repo -Name 'findings' -Value ([pscustomobject]@{ sarif = 'artifacts/sarif'; baseline = 'Scripts/findings-baseline.txt' })
+    $set = Invoke-Script (Join-Path $PSScriptRoot 'Audit.ps1') @('-Root', $repo)
+    if ($set.Output -match 'no source cap declared|no findings baseline declared') { return "a declared one was still reported: $($set.Output)" }
+    return $true
+}
+
 Test-Control 'audit notices the integration branch being checked out' {
     $repo = New-Fixture
     Invoke-Git -Path $repo -Arguments @('checkout', '-q', 'develop') | Out-Null

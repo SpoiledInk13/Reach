@@ -12,6 +12,8 @@
   "archive": "Reference",
   "checks": "Scripts/gate-checks",
   "caps": { "Docs/process/WALKTHROUGHS.md": 0 },
+  "source": { "dirs": ["src"], "extensions": [".cs"], "cap": 0, "list": "Scripts/oversize-files.txt", "skip": [] },
+  "findings": { "sarif": "artifacts/sarif", "baseline": "Scripts/findings-baseline.txt", "skip": [] },
   "unread": [],
 
   "integration": { "branch": "develop", "primary": "working", "mode": "objects", "remote": "origin" },

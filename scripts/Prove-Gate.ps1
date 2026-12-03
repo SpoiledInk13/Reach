@@ -84,6 +84,8 @@ function New-Fixture {
   "human":    { "doc": "Docs/process/WALKTHROUGHS.md", "noun": "walkthrough" },
   "archive":  "Reference",
   "adoption": "Docs/process/ADOPTION.md",
+  "source":   { "dirs": ["src"], "extensions": [".cs"], "cap": 30, "list": "Scripts/oversize-files.txt" },
+  "findings": { "sarif": "artifacts/sarif", "baseline": "Scripts/findings-baseline.txt" },
   "checks":   "Scripts/gate-checks"
 }
 '@
@@ -153,6 +155,10 @@ yet is the spinning itself, so this waits on a build rather than on the builder.
 | [old.md](../../Reference/old.md) | 3 | widget |
 '@
     New-Item -ItemType Directory -Path (Join-Path $Fixture 'Scripts/gate-checks') -Force | Out-Null
+    Write-File 'src/Widget.cs' "class Widget`n{`n    void Spin() { }`n}`n"
+    # Past the cap when it was set, and listed at its length: the list's positive control.
+    Write-File 'src/Big.cs' ((1..40 | ForEach-Object { "// line $_" }) -join "`n")
+    Write-File 'Scripts/oversize-files.txt' "# files past the cap when it was set`n40 src/Big.cs`n"
 
     Push-Location -LiteralPath $Fixture
     try {
@@ -289,6 +295,17 @@ $controls = @(
                  Add-Content -LiteralPath (Join-Path $Fixture 'Docs/systems/widget.md') -Value 'The *a widget that never was* walkthrough needs this.' }
        Says = 'states no entry by that sentence' }
 
+    @{ Check = 'SourceCaps'; What = 'a file nothing lists grows past the cap'
+       Break = { Add-Content -LiteralPath (Join-Path $Fixture 'src/Widget.cs') -Value (1..40 | ForEach-Object { "// more $_" }) } }
+
+    @{ Check = 'SourceCaps'; What = 'a listed file grows past the length it is listed at'
+       Break = { Add-Content -LiteralPath (Join-Path $Fixture 'src/Big.cs') -Value '// one more' }
+       Says = 'past the 40 it is listed at' }
+
+    @{ Check = 'SourceCaps'; What = 'the list names a file that is gone'
+       Break = { Remove-Item -LiteralPath (Join-Path $Fixture 'src/Big.cs') -Force }
+       Says = 'no longer exists' }
+
     @{ Check = 'DocLinks'; What = 'a maintained document links to nothing'
        Break = { Add-Content -LiteralPath (Join-Path $Fixture 'Docs/ARCHITECTURE.md') -Value 'See [the plan](../Docs/plan.md).' } }
 
@@ -384,6 +401,11 @@ $greens = @(
        NotApplicable = $true
        Set = { Set-Config '"integration": { "mode": "push" },' } }
 
+    @{ Check = 'SourceCaps'; What = 'is not applicable where no source is declared'
+       NotApplicable = $true
+       Set = { Write-File 'process.json' ((Read-TextUtf8 (Join-Path $Fixture 'process.json')) -replace '(?m)^\s*"source":.*?
+', '') } }
+
     @{ Check = 'ClaimsAreProven'; What = 'counts evidence found outside the root through ../'
        NotApplicable = $false
        Set = { Move-EvidenceOutside } }
@@ -416,18 +438,64 @@ foreach ($green in $greens) {
     Write-Host ("  proven      {0}" -f $name) -ForegroundColor Green
 }
 
+# ------------------------------------------------------------------- findings only shrink
+
+# Not a gate check: the tier that runs the analyzers runs it. So it is driven directly -- seeded from one
+# finding, then held to it, a second finding red, nothing to read refused rather than passed.
+$FindingsScript = Join-Path $ScriptRoot 'Findings.ps1'
+function Invoke-Findings {
+    param([string[]]$Extra = @())
+    $launch = Get-PowerShellArgs
+    $output = & (Get-PowerShellExe) @launch -File $FindingsScript -Root $Fixture @Extra 2>&1 | Out-String
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Output = $output }
+}
+function Write-Sarif {
+    param([int]$Count)
+    $uri = ([System.Uri](Join-Path $Fixture 'src/Widget.cs')).AbsoluteUri
+    $results = @(1..$Count | ForEach-Object { '{ "ruleId": "S3358", "level": "warning", "message": { "text": "nested ternary" }, "locations": [ { "physicalLocation": { "artifactLocation": { "uri": "' + $uri + '" } } } ] }' }) -join ', '
+    Write-File 'artifacts/sarif/fixture.sarif' ('{ "version": "2.1.0", "runs": [ { "results": [ ' + $results + ' ] } ] }')
+}
+$findingControls = @(
+    @{ What = 'a finding past its baseline fails, naming the file and the rule'
+       Run = { Write-Sarif 1; $null = Invoke-Findings @('-Seed'); Write-Sarif 2; Invoke-Findings }
+       Code = 1; Says = 'src/Widget\.cs: S3358 2, listed at 1' }
+    @{ What = 'the same finding, held at its baseline, passes'
+       Run = { Write-Sarif 1; $null = Invoke-Findings @('-Seed'); Invoke-Findings }
+       Code = 0; Says = 'PASS: 1 findings' }
+    @{ What = 'no SARIF to read is refused, never passed'
+       Run = { Invoke-Findings }
+       Code = 2; Says = 'no \.sarif under' }
+    @{ What = 'a seeded baseline is never seeded again'
+       Run = { Write-Sarif 1; $null = Invoke-Findings @('-Seed'); Write-Sarif 3; Invoke-Findings @('-Seed') }
+       Code = 2; Says = 'seeded once' }
+    @{ What = '-Lower writes what fell and never raises a count'
+       Run = { Write-Sarif 2; $null = Invoke-Findings @('-Seed'); Write-Sarif 1; $null = Invoke-Findings @('-Lower'); Write-Sarif 2; Invoke-Findings }
+       Code = 1; Says = 'S3358 2, listed at 1' }
+)
+foreach ($fc in $findingControls) {
+    $name = "Findings: {0}" -f $fc.What
+    New-Fixture
+    $got = & $fc.Run
+    if ($got.Code -ne $fc.Code -or $got.Output -notmatch $fc.Says) {
+        $failures.Add("$name -- exit $($got.Code), expected $($fc.Code) saying /$($fc.Says)/: $($got.Output)") | Out-Null
+        Write-Host ("  WRONG       {0}" -f $name) -ForegroundColor Red
+        continue
+    }
+    Write-Host ("  proven      {0}" -f $name) -ForegroundColor Green
+}
+
 foreach ($path in @($Fixture, $Outside)) {
     if (-not $Keep -and (Test-Path -LiteralPath $path)) {
         Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
-$total = $controls.Count + $greens.Count
+$total = $controls.Count + $greens.Count + $findingControls.Count
 Write-Host ""
 if ($failures.Count -gt 0) {
     Write-Host ("FAIL -- {0} of {1} control(s) did not behave" -f $failures.Count, $total) -ForegroundColor Red
     foreach ($failure in $failures) { Write-Host ("  {0}" -f $failure) -ForegroundColor Red }
     exit 1
 }
-Write-Host ("PASS -- all {0} control(s): {1} went red for the right check and green again, {2} green for the right reason" -f $total, $controls.Count, $greens.Count) -ForegroundColor Green
+Write-Host ("PASS -- all {0} control(s): {1} went red for the right check and green again, {2} green for the right reason, {3} findings controls" -f $total, $controls.Count, $greens.Count, $findingControls.Count) -ForegroundColor Green
 exit 0

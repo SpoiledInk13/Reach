@@ -477,7 +477,7 @@ the reviewers'.
 ### `Verify-Gate.ps1` — the blocking gate
 
 A driver that **finds** its checks instead of listing them: one `.ps1` per check, defining one
-function named for the file, discovered by reading two directories — the nine that ship here, and
+function named for the file, discovered by reading two directories — the ten that ship here, and
 your own. Adding a check never edits the driver. A check the declared setup gives nothing to measure
 reports **N/A** and why, rather than passing in silence: a pass that measured nothing reads exactly like
 one that measured something.
@@ -485,6 +485,7 @@ one that measured something.
 | Check | Fails when |
 |---|---|
 | `DocumentCaps` | a document outgrows its line cap, a cap was never set, or nothing was measured at all |
+| `SourceCaps` | a source file grows past the cap `source` sets, or a file listed as past it when the cap was set grows past its listed length or no longer exists. N/A with no `source` |
 | `ArchiveImmutable` | the archive is edited, renamed or pruned — in the working tree or in a commit this branch carries, and additions are fine. N/A with no archive, or with documents git does not hold |
 | `ClaimsAreProven` | a unit is marked built with claims nothing proves; evidence names a claim no document makes; an `*(owed)*` mark sits where it should not; a built unit holds a question it does not owe |
 | `ContractIsDeclared` | a roster row has no unit document, a document's `**Contract:**` header is neither `none` nor `partial`, or prose asserts a unit's contract state that only its header may state |
@@ -520,6 +521,25 @@ Your tiers are yours. The **contract** between them is not:
 - every tier runs from the process root with `REACH_BASE` set to what "changed" is measured from —
   `integration.base`, or the integration branch — so a tier that diffs never names a branch itself.
 
+### `Findings.ps1` — what the analyzers find, held so it only shrinks
+
+A code-smell or duplication detector that only reports gets read for a while and then not at all: one
+project ran SonarQube's C# rules as an advisor for months, tuned the report with care, and ended with as
+many findings as it began. So reach does not ship a detector — they are per language — but holds whatever
+yours finds. The tier that runs the analyzers writes SARIF into `findings.sarif`, which Roslyn analyzers,
+ESLint, ruff, Semgrep and jscpd all can, and then runs:
+
+```shell
+pwsh Scripts/reach.ps1 findings          # fail on a count past the baseline, or a file and rule it does not list
+pwsh Scripts/reach.ps1 findings -Lower   # write what fell; never raises a count
+pwsh Scripts/reach.ps1 findings -Seed    # once, at adoption
+```
+
+Findings are counted per file and rule, never by line, so moving code does not churn the list. A finding
+is fixed by moving a responsibility into a named pattern, never by a suppression comment; a rule wrong for
+the codebase is silenced in the analyzer's own configuration, for all of it, with its reason. Nothing to
+read is refused rather than passed, since a tier whose analyzers wrote nowhere would otherwise pass forever.
+
 ### `Prove-Gate.ps1` and `Prove-Lanes.ps1` — evidence none of it is decoration
 
 A hundred and ten controls across two suites, run together:
@@ -528,11 +548,13 @@ A hundred and ten controls across two suites, run together:
 pwsh Scripts/reach.ps1 prove
 ```
 
-**Twenty-nine gate controls.** Twenty-five each break one thing, require the gate to go red **for that
-specific check**, restore it, and require green again. Four require a green to mean what it says: a check
-with nothing to measure says `N/A` rather than passing in silence, and evidence outside the root counts.
+**Thirty-eight gate and findings controls.** Twenty-eight each break one thing, require the gate to go red **for
+that specific check**, restore it, and require green again. Five require a green to mean what it says: a check
+with nothing to measure says `N/A` rather than passing in silence, and evidence outside the root counts. Five
+drive `findings`: a finding past its baseline fails naming the file and the rule, one held at it passes, no
+SARIF to read is refused rather than passed, a baseline is never seeded twice, and `-Lower` never raises a count.
 
-**Eighty-one lane, landing, supervisor, audit, disk and overlay controls.** Each breaks one assumption landing depends
+**Eighty-two lane, landing, supervisor, audit, disk and overlay controls.** Each breaks one assumption landing depends
 on and requires the refusal to come from the guard it names — the integration branch being checked out,
 a tree nobody verified, a lane on the wrong branch, a supervisor driving a lane from inside itself, a
 second holder of the lock, a builder trying to land, a lane removed with unsaved work or a process open in
@@ -560,6 +582,8 @@ every path in it is relative to it.
 | `archive` | the read-only directory replaced files move into. An overlay replaces nothing and declares none |
 | `documents` | `{ committed, backup }` — `committed: false` says git never holds the documents, as in an overlay, and `backup` is the folder `backup` mirrors them into and commits |
 | `checks` | where your own gate checks live (default `Scripts/gate-checks`) |
+| `source` | `{ dirs, extensions, cap, list, skip }` — the code held to a size: a file past `cap` lines holds more than one responsibility, and `list` names the files already past it at their lengths, which only shrink |
+| `findings` | `{ sarif, baseline, skip }` — where the tier running the project's analyzers writes SARIF, and the committed list of findings per file and rule that `findings` holds them to, which only shrinks |
 | `human` | `{ doc, noun, layer }` — the walkthrough document `/reach:milestone` reads, and the presentation layer it owns outright. Omit `layer` and it owns no code; omit the key entirely if nothing needs a person to judge it |
 | `adoption` | the adoption work list, while one exists |
 | `unmaintained` | directories no link check should read |
@@ -613,9 +637,9 @@ Two rules keep this from becoming the eight-thousand-line gate it replaced:
 
 Early, and honest about which parts have been through a fire.
 
-**Proven:** the gate and its nine checks, the tier contract, the lane and landing guards, the
+**Proven:** the gate and its ten checks, the findings baseline, the tier contract, the lane and landing guards, the
 builder split, the supervisor's decision about whether a run did anything, and an overlay's promotion,
-hooks and backup — a hundred and ten controls, each watched to fail for its own named reason and pass again, by a script you can run.
+hooks and backup — a hundred and twenty controls, each watched to fail for its own named reason and pass again, by a script you can run.
 
 **Weathered on one project:** the commands, lanes, builders and the unattended supervisor drive one
 downstream project daily, and most recent fixes are seams it found — a lane verb that only worked from

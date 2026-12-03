@@ -161,6 +161,13 @@ than pointing it at a file that does not exist.
 **Caps are set from each document's own size plus a small margin** — never inherited from another
 project. A cap only does its work while it pinches.
 
+**The code is capped as the documents are.** Measure the source files in step 1 and set `source`: a cap
+on a file's length — 600 lines is a sound start — over the directories and extensions that are the
+project's own, generated and vendored code in `skip`. A file past it holds more than one responsibility.
+The files already past it go in `list` at their lengths that day, so nobody's held work fails when the cap
+arrives, and a listed file only shrinks. Say how many there are: the number is the size of the backlog
+the cap just made visible.
+
 ### The branching lanes require
 
 Lanes are what let a command run its tiers against exactly the tree that lands, and let a long
@@ -214,6 +221,17 @@ pattern; that failure is common and it reads as green.
 
 A tier marked `human` is never run. If an outcome can only be verified by looking at it or listening
 to it, nothing that runs may claim otherwise.
+
+**Recommend code-smell and duplication detection, and hold it so it only shrinks.** Ask what the
+project's languages offer and propose the free, local ones: Roslyn analyzers for C# (SonarAnalyzer and
+Microsoft's .NET analyzers), ESLint for JavaScript and TypeScript, ruff for Python, and a clone detector
+for duplication, which no linter sees — jscpd, or PMD's CPD where Java is acceptable. Nothing leaves the
+machine for any of them. Wire them into a tier that clears and writes SARIF into `findings.sarif` and then
+runs `Scripts/reach.ps1 findings`, and seed the baseline once with `-Seed`, from the integration branch and
+every lane's tip, keeping the most each file and rule stood at. **Never offer a report-only setup**: an
+advisor nobody is held to is read for a month and then not at all, and one project ended a season of
+careful tuning with as many findings as it began. Report the first measurement, by rule and by file,
+before writing the baseline — it is the backlog the owner is about to take on, and theirs to see first.
 
 ## The overlay
 
