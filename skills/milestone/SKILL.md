@@ -236,7 +236,9 @@ what they should see, so they answer by number — *4 works, 6 doesn't: …* —
 `Confirmed:` or `Not working:` line under the walkthrough in their words. It holds every step of the
 walkthrough's **Done when** this build can show; every `Not working:` line the build answers, its
 verdict quoted beside what to look at now; what no capture shows — how it sounds, a device the drive
-could not reach; and each entry of the decisions list below, to answer or pass over. **It asks for
+could not reach; and each entry of the decisions list below, to answer or pass over. **A check the owner
+makes only on a published release is never an item**: it follows the list, as checked there, and holds
+no close. **It asks for
 nothing the build cannot show**: a step or a verdict waiting on other work, or untriaged, follows the
 list under one line saying it needs no look this time, each with what it waits on, so no check is spent
 on a thing that is not in the build. An item is what a user sees, never a test's result, and a step a

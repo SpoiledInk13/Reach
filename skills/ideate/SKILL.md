@@ -337,7 +337,10 @@ its place in the list, and for the same reason: the list moves.
 confirmation — which is why the look lane no longer deletes one. A confirmation is the only record
 that the owner has seen a thing work, and the act that acknowledged it used to be the act that
 destroyed it. Nothing waits on the closing: a wholly confirmed walkthrough is one neither lane
-works, so it is already out of both lanes' way and closing it is tidying rather than unblocking.
+works, so it is already out of both lanes' way and closing it is tidying rather than unblocking. **A
+step the owner checks only on a published release is no part of what a close waits for**, where only
+a close publishes one: waiting on it would wait on itself, and a fault found there arrives as a
+report.
 
 **A walkthrough in progress takes no new direction.** Above the document's `**On deck.**` line the
 owner is looking at builds, and what this command writes there is their verdicts' triage and nothing
