@@ -224,11 +224,23 @@ place a blocker goes** — never memory, never the report alone.
    developer shortcuts, and capture what it looks like at each step. Read every capture against the
    sentence and the mockups, and fix and rebuild what is wrong. Name anything you could not drive, and
    name what no capture shows — how it sounds is the owner's to hear.
-8. **Hand it over and stop**, with the list of what this command decided that no document ruled
-   (below). The owner runs the build. Verification happens on the real artifact or
+8. **Hand it over and stop**, opening with the checklist of what the owner is to verify, then the
+   list of what this command decided that no document ruled (below). The owner runs the build. Verification happens on the real artifact or
    not at all: the development environment is not what ships, and a walkthrough that only works there
    has not happened. **A capture never closes this gate, and neither does a description of what you
    saw.**
+
+**The hand-over opens with a checklist of what only the owner can verify, in the order a fresh start
+reaches it.** One numbered line a check, each saying where to go from the first screen, what to do and
+what they should see, so they answer by number — *4 works, 6 doesn't: …* — and each answer becomes one
+`Confirmed:` or `Not working:` line under the walkthrough in their words. It holds every step of the
+walkthrough's **Done when** this build can show; every `Not working:` line the build answers, its
+verdict quoted beside what to look at now; what no capture shows — how it sounds, a device the drive
+could not reach; and each entry of the decisions list below, to answer or pass over. **It asks for
+nothing the build cannot show**: a step or a verdict waiting on other work, or untriaged, follows the
+list under one line saying it needs no look this time, each with what it waits on, so no check is spent
+on a thing that is not in the build. An item is what a user sees, never a test's result, and a step a
+test has proven is still one, since no test closes this gate.
 
 **What this command decided is declared, not left in the artifact for the owner to find.** One list
 in the hand-over, naming every choice made that could not be read off a claim, a token, or a bought
@@ -261,8 +273,8 @@ Then read the `→` line and do what it says:
 - **it says presentation** — this command's, and it now names the specific thing to change;
 - **there is none yet** — carry on with the rest of the walkthrough, exactly as with a blocker.
 
-**Say in the hand-over which lines this artifact still carries**, which are untriaged, and what each
-triaged one waits on. Recording a verdict is not addressing it, and handing over something that
+**Say in the hand-over which lines this artifact still carries** — the checklist's tail, under its
+*no look this time* line — which are untriaged, and what each triaged one waits on. Recording a verdict is not addressing it, and handing over something that
 repeats a fault without saying so is what makes this command read as ignoring the owner.
 
 ## Closing one
