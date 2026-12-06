@@ -340,7 +340,11 @@ destroyed it. Nothing waits on the closing: a wholly confirmed walkthrough is on
 works, so it is already out of both lanes' way and closing it is tidying rather than unblocking. **A
 step the owner checks only on a published release is no part of what a close waits for**, where only
 a close publishes one: waiting on it would wait on itself, and a fault found there arrives as a
-report.
+report. **The owner's answers to the look lane's `verify` list come here**: read the list file its
+hand-over names, write each answer under its walkthrough as a `Confirmed:` or `Not working:` line
+holding the owner's words for that walkthrough's numbers, with its arrow, and close every walkthrough
+the answers confirm whole in the same commit, so a verify pass gives the document room rather than
+needing it.
 
 **A walkthrough in progress takes no new direction.** Above the document's `**On deck.**` line the
 owner is looking at builds, and what this command writes there is their verdicts' triage and nothing

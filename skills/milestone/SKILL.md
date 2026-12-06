@@ -1,4 +1,5 @@
 ---
+argument-hint: "[verify]"
 description: Build the layer only a person can verify — how the software looks, sounds and feels — one walkthrough at a time, hand the owner a real build, and delete the walkthrough when they confirm it. Use for UI, visual and audio work whose verdict is the owner's eyes and ears.
 ---
 
@@ -278,6 +279,24 @@ Then read the `→` line and do what it says:
 **Say in the hand-over which lines this artifact still carries** — the checklist's tail, under its
 *no look this time* line — which are untriaged, and what each triaged one waits on. Recording a verdict is not addressing it, and handing over something that
 repeats a fault without saying so is what makes this command read as ignoring the owner.
+
+## Verifying what is finished
+
+**Run with `verify`, this command builds nothing and hands the owner one checklist of everything
+finished and not yet seen working**, so the walkthroughs waiting on them can be confirmed and closed. It
+syncs as a run does, makes and drives the real artifact as steps 6 and 7 do, and hands that over with
+the list alone.
+
+- **The list is read off the walkthroughs**: every verdict whose arrows name nothing still owed, less
+  any a confirmation's arrow retires by subject; and for a walkthrough waiting on the owner alone, each
+  step of its **Done when** no confirmation covers.
+- **Each item is shaped as the hand-over's are** (**Running one**, step 8): numbered on through every
+  walkthrough under its name, saying where to go, what to do and what to see, the verdict quoted beside
+  it. An item this build cannot show follows the list under the *no look this time* line.
+- **The owner answers it in the ideate command, never here**, because an answer takes room in the
+  walkthroughs document and only closing a walkthrough gives room back, which is that command's. So the
+  list is also written to a file whose full path the hand-over names, and this command records none of
+  its answers.
 
 ## Closing one
 
