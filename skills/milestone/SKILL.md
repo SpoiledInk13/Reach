@@ -53,6 +53,12 @@ a dozen green bullets over a feature wired at one of its two start-up sites, or 
 green cases with the mechanism broken four ways. One sentence, end to end, on the real artifact, is
 what catches that.
 
+**The owner's eyes are on how it looks and feels, never on how it works.** How a thing is drawn, moves
+and sounds, and how the controls answer, is the owner's verdict; what happens, when and how much is a
+mechanic, held by a test that starts the real software over its real data and proves it, because the
+assembly failures above pass every test of the parts. **Smoothness is both**: an automated check holds
+its budget, and lag the owner notices, which a check may miss, is a verdict like any other.
+
 ## What it reads
 
 The human-verified document — an ordered list, capped, **split by an `**On deck.**` line**. Every entry
@@ -235,9 +241,11 @@ place a blocker goes** — never memory, never the report alone.
 reaches it.** One numbered line a check, each saying where to go from the first screen, what to do and
 what they should see, so they answer by number — *4 works, 6 doesn't: …* — and each answer becomes one
 `Confirmed:` or `Not working:` line under the walkthrough in their words. It holds every step of the
-walkthrough's **Done when** this build can show; every `Not working:` line the build answers, its
-verdict quoted beside what to look at now; what no capture shows — how it sounds, a device the drive
-could not reach; and each entry of the decisions list below, to answer or pass over. **A check the owner
+walkthrough's **Done when** that is look and feel and this build can show; every `Not working:` line
+about the look the build answers, its verdict quoted beside what to look at now; what no capture shows — how it sounds, a device the drive
+could not reach; and each entry of the decisions list below, to answer or pass over. **A mechanic is
+never an item**, nor smoothness: each is its test's, and of a mechanic only how it is drawn is asked.
+**A check the owner
 makes only on a published release is never an item**: it follows the list, as checked there, and holds
 no close. **It asks for
 nothing the build cannot show**: a step or a verdict waiting on other work, or untriaged, follows the
@@ -290,7 +298,7 @@ the list alone.
 - **The list is read off the walkthroughs**: every verdict whose arrows name nothing still owed, less
   any a confirmation's arrow retires by subject; and for a walkthrough waiting on the owner alone, each
   step of its **Done when** no confirmation covers.
-- **Each item is shaped as the hand-over's are** (**Running one**, step 8): numbered on through every
+- **Each item is shaped as the hand-over's are** (**Running one**, step 8), look and feel alone: numbered on through every
   walkthrough under its name, saying where to go, what to do and what to see, the verdict quoted beside
   it. An item this build cannot show follows the list under the *no look this time* line.
 - **The owner answers it in the ideate command, never here**, because an answer takes room in the

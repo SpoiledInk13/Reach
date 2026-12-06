@@ -308,7 +308,8 @@ which is usually already written down, and add a `→` line under their words na
   `→` line says so.
 
 **Never delete a `Not working:` line, and never restate it smaller.** It is the owner's verdict, and
-only a `Confirmed:` line retires it, going with the walkthrough when this command closes one — unlike
+only a `Confirmed:` line retires one about the look — one about a mechanic is retired by the test its
+arrow names, once that test, starting the real software, passes — going with the walkthrough when this command closes one — unlike
 an `Open:` line, which goes with the claim that answers it. Deleting one because the claim behind it is
 now written closes a step the owner has not seen work, which is the one thing a walkthrough exists to
 prevent. The words are theirs; the `→` line goes under them rather than through them.
@@ -336,7 +337,10 @@ its place in the list, and for the same reason: the list moves.
 **A walkthrough is deleted here, and by nothing else**, in the commit that drains its last
 confirmation — which is why the look lane no longer deletes one. A confirmation is the only record
 that the owner has seen a thing work, and the act that acknowledged it used to be the act that
-destroyed it. Nothing waits on the closing: a wholly confirmed walkthrough is one neither lane
+destroyed it. **What the owner confirms is the look and feel**: a step or a verdict about what happens,
+when or how much is held by a test starting the real software, written as owed where none proves it
+yet, and a walkthrough closes once its look is confirmed and those tests pass. Nothing waits on the
+closing: a wholly confirmed walkthrough is one neither lane
 works, so it is already out of both lanes' way and closing it is tidying rather than unblocking. **A
 step the owner checks only on a published release is no part of what a close waits for**, where only
 a close publishes one: waiting on it would wait on itself, and a fault found there arrives as a
