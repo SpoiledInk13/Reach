@@ -168,9 +168,10 @@ absent — which looks exactly like an empty inbox.
 landed — a unit too long for one run, a unit that cannot land in pieces — so an `Open:` line filed
 under a claim of that unit is committed to the lane's branch and reaches integration only when the
 unit does, which may be days. Nothing announces it, and the grep above answers "empty" over a
-question that exists with a lane parked on it. **The lanes are every branch `git branch` lists but
+question that exists with a lane parked on it. **The lanes are every branch `git branch -a` lists but
 the integration branch and the primary checkout's own**, never a list a document names: a pass that read
-the three lanes it knew of missed two live questions on lanes added since.
+the three lanes it knew of missed two live questions on lanes added since, and one reading local branches alone missed
+two more for three passes on a lane run from another machine, which has no local branch at all.
 
 ```shell
 git diff <integration>...<lane> -- <unit.dir> <the human document> | grep -E '^\+.*\*\*(Open|Not working|Confirmed|Reported):\*\*'
